@@ -1,0 +1,48 @@
+# A cada push para main: verifica o código e gera a versão web de teste (um só ficheiro HTML).
+# O ficheiro fica disponível em Actions › (execução) › Artifacts › haven-web.
+# Para ter também um link público automático (GitHub Pages), cria a variável de repositório
+# PAGES_ENABLED = true (Settings › Secrets and variables › Actions › Variables) e
+# ativa Settings › Pages › Source: GitHub Actions.
+name: Web de teste
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run build:web
+      - uses: actions/upload-artifact@v4
+        with:
+          name: haven-web
+          path: web-teste/index.html
+      - if: vars.PAGES_ENABLED == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: web-teste
+
+  pages:
+    if: vars.PAGES_ENABLED == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

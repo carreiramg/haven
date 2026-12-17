@@ -43,3 +43,8 @@ yarn-error.*
 # ferramentas locais
 scripts/peek.mjs
 web-teste/
+widget-claude/*.png
+widget-claude/preview.json
+widget-claude/index.html
+widget-claude/start.js
+widget-claude/review.json

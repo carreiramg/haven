@@ -1,0 +1,15 @@
+{
+  "level": 4,
+  "use": "personal",
+  "core": "habit strength % (never resets), water today of 2 L with +250 ml, focus blocks today with a 25 min block to start, a mascot whose mood follows the day, calm 'done for today' state",
+  "asked": "like the Duolingo widget: a big friendly mascot with a big number and a short nudge on a bold coloured card",
+  "theme": false,
+  "build": "water",
+  "things": ["water glass", "mascot face", "timer ring", "habit bar", "night moon", "day tiles"],
+  "ideas": [
+    {"name": "Mascot card", "body": "bold violet card, round mascot face drawn with circles at the right, huge % at the top left with a short nudge under it", "holds": "% is habit strength, face mood follows it, small water and block chips under the number", "detail": "no streak count, no chart in small", "own": false, "ground": "#6A45F0 #8F6BFF #FFC43D #FFFFFF, dark #3B2496", "type": "rounded", "rows": "chips: drop 1,5 L · 2 blocks", "fit": 5, "calm": false},
+    {"name": "Rising glass", "body": "a tall glass whose water rises with ml, mascot peeking over the rim", "holds": "water level is ml of 2 L, % on the side", "detail": "blocks only as a number", "own": true, "ground": "#2F9BFF #6CC6FF #FFFFFF, dark #0B3D73", "type": "rounded", "rows": "none", "fit": 3, "calm": false},
+    {"name": "Day tiles", "body": "seven tiles of the week, today big with the mascot inside", "holds": "tile fill is each day's strength", "detail": "no water glass", "own": false, "ground": "#1FC38A #0FA3A3 #FFFFFF, dark #0B4D3C", "type": "rounded", "rows": "none", "fit": 3, "calm": false},
+    {"name": "Calm white", "body": "white card, ink and grey text, violet ring for the %", "holds": "ring is habit strength, two lines for water and blocks", "detail": "no mascot", "own": false, "ground": "#FFFFFF #F3F5F9 #7B5CFA, dark #15161C", "type": "rounded", "rows": "two plain lines", "fit": 4, "calm": true}
+  ]
+}

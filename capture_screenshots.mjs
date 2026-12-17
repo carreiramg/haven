@@ -117,81 +117,84 @@ try {
   await tap('comecar');
   await screen('screen-hoje');
 
-  // 01 — voltou depois de um dia fora: "Que bom ter-te de volta, Marco!"
-  await patch((s, day) => {
-    s.marked = [1, 2, 3, 4, 6, 7, 9, 10, 11, 14, 15, 17].map(day);
-    s.lastSeen = Date.now() - 30 * 3600e3;
-    return s;
-  });
-  await shot('01_hoje_ola_marco.png');
+  /** Confirma que um elemento está todo visível no ecrã, acima da barra de separadores, sem scroll. */
+  const visivelSemScroll = async (id) => {
+    const box = await page.getByTestId(id).first().boundingBox();
+    const tab = await page.getByTestId('tab-hoje').first().boundingBox();
+    const scrollY = await page.evaluate(() => Math.max(...[...document.querySelectorAll('div')].map((d) => d.scrollTop)));
+    const limite = Math.min(844, tab ? tab.y : 844);
+    if (!box || box.y < 0 || box.y + box.height > limite || scrollY > 0) throw new Error(`"${id}" não está visível sem scroll (${JSON.stringify(box)}, limite ${limite})`);
+    console.log(`  · ${id} visível (fundo a ${Math.round(box.y + box.height)} px de ${Math.round(limite)} px)`);
+  };
 
-  // 02 — ainda sem água hoje
-  await patch((s) => {
+  // Dados de base: corpo a evoluir, alguns dias bons e uma "força do hábito" com altos e baixos
+  await patch((s, day) => {
+    const now = Date.now();
+    s.bio = [[85, 24], [81.6, 21], [77.9, 18.2], [74.3, 15.6], [72.4, 14.1]].map(([peso, mg], i) => ({ id: 'w' + i, ts: now - (4 - i) * 21 * 864e5, peso, mg }));
+    const extra = [];
+    for (let i = 1; i < 300; i++) if ((i * 7) % 10 < 6) extra.push(day(i));
+    s.marked = extra;
+    const curva = [52, 55, 60, 58, 63, 67, 66, 70, 73, 60, 62, 66, 69, 72, 71, 74, 77, 79, 66, 68, 71, 74, 76, 75, 78, 80, 78];
+    s.historico = curva.map((valor, i) => ({ day: day(curva.length - i), valor }));
+    s.forca = 78;
+    s.waterMl = 750;
     s.lastSeen = Date.now();
     return s;
   });
-  await shot('02_hoje_lembrete_agua.png');
 
-  // 03 — perto de um marco de peso, cenário de ginásio
-  await patch((s) => {
-    const now = Date.now();
-    s.bio = [[85, 24], [81.6, 21], [77.9, 18.2], [74.3, 15.6], [71.2, 13.4]].map(([peso, mg], i) => ({ id: 'w' + i, ts: now - (4 - i) * 21 * 864e5, peso, mg }));
-    s.waterMl = 500;
-    return s;
-  });
-  await tap('atv-treinar');
-  await shot('03_hoje_quase_70kg_gym.png');
+  // 01 — Hoje com Trabalhar: 4 subcategorias numa linha e "Iniciar bloco" visível sem scroll
+  await tap('atv-trabalhar');
+  await tap('tipo-plan');
+  for (const atv of ['treinar', 'zen', 'trabalhar']) {
+    await tap(`atv-${atv}`);
+    await visivelSemScroll('iniciar-bloco');
+  }
+  for (const t of ['deep', 'plan', 'reuniao', 'projeto']) await visivelSemScroll(`tipo-${t}`);
+  await shot('01_hoje_trabalhar_sem_scroll.png');
 
-  // 04 — 2 L de água + 50 min de trabalho
-  await patch((s, day) => {
-    const now = Date.now();
-    s.waterMl = 2000;
-    s.blocks = [{ id: 'b1', ts: now - 3 * 3600e3, min: 25, atividade: 'trabalhar', tipo: 'deep' }, { id: 'b2', ts: now - 3600e3, min: 25, atividade: 'trabalhar', tipo: 'projeto' }];
-    if (!s.marked.includes(day(0))) s.marked.push(day(0));
-    return s;
-  });
-  await shot('04_hoje_copo_cheio.png');
+  // 02 — pausa consciente ao tentar interromper um bloco
+  await tap('iniciar-bloco');
+  await screen('foco-ativo');
+  await page.waitForTimeout(1500);
+  await tap('parar');
+  await screen('pausa-consciente');
+  await page.waitForTimeout(1300); // contagem a meio (3–4 s)
+  await shot('02_pausa_consciente_5s.png');
+  await tap('voltar-foco');
+  await tap('parar');
+  await page.waitForTimeout(5600);
+  await tap('sair-mesmo');
+  await noToast();
 
-  // 05–07 — modo foco: o avatar faz a atividade no seu cenário
-  await bloco('trabalhar', '05_foco_trabalhar_secretaria.png');
-  await bloco('treinar', '06_foco_treinar_ginasio.png');
-  await bloco('zen', '07_foco_zen_natureza.png');
-
-  // 08 — modo desligar: noite
+  // 03 — modo Treinar: avatar com ombros e braços ajustados
   await tap('tab-hoje');
-  await tap('desligar-noite');
-  await screen('desligar-ativo');
-  await page.waitForTimeout(400);
-  await shot('08_desligar_noite.png');
-  await tap('ligar');
+  await screen('screen-hoje');
+  await tap('atv-treinar');
+  await tap('iniciar-bloco');
+  await screen('foco-ativo');
+  await page.waitForTimeout(2200);
+  await shot('03_treinar_avatar_refinado.png');
+  await tap('parar');
+  await page.waitForTimeout(5600);
+  await tap('sair-mesmo');
   await noToast();
 
-  // 09 — modo desligar: em casa, com os passos para silenciar notificações
-  await tap('desligar-casa');
-  await screen('desligar-ativo');
-  await tap('ajuda-notificacoes');
-  await shot('09_desligar_em_casa.png');
-  await tap('ligar');
-  await noToast();
-
-  // 10 — progresso: antes vs. agora
-  await patch((s, day) => {
-    const extra = [];
-    for (let i = 18; i < 300; i++) if ((i * 7) % 10 < 6) extra.push(day(i));
-    s.marked = [...new Set([...s.marked, ...extra])];
+  // 04 — 2 L de água + 1 bloco concluído → "Concluir o dia" → fecho calmo
+  await patch((s) => {
+    s.waterMl = 2000;
+    s.blocks = [{ id: 'b1', ts: Date.now() - 2 * 3600e3, min: 25, atividade: 'trabalhar', tipo: 'deep' }, { id: 'b2', ts: Date.now() - 3600e3, min: 45, atividade: 'trabalhar', tipo: 'projeto' }];
     return s;
   });
+  await tap('concluir-dia');
+  await screen('dia-concluido');
+  await shot('04_dia_concluido_anti_scroll.png');
+
+  // 05 — Progresso: força do hábito elástica + grelha anual
   await tap('tab-progresso');
   await screen('screen-progresso');
-  await shot('10_progresso_antes_agora.png');
-
-  // 11 — excesso de telemóvel: foco baixo, avatar cansado, sugestão de Zen
-  await patch((s) => {
-    s.screenMin = 360;
-    return s;
-  });
-  await tap('atv-zen');
-  await shot('11_hoje_excesso_ecra.png');
+  await page.getByTestId('forca-habito').first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await page.evaluate(() => document.querySelectorAll('div').forEach((d) => { if (d.scrollTop > 0) d.scrollTop -= 10; }));
+  await shot('05_progresso_forca_habito.png');
 
   const files = fs.readdirSync(OUT).filter((f) => f.endsWith('.png'));
   console.log(`\n${files.length} PNG em ${OUT}`);

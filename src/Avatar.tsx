@@ -128,6 +128,19 @@ function draw(k: number, modo: Pose, tipo: Tipo, humor: Humor, fundo: string | u
 
   if (modo === 'trabalho') [-1, 1].forEach((s) => limb([shoulder(s), [cx + s * 28, 168]]));
 
+  // treino: braços desenhados por baixo do tronco, numa curva suave ombro → cotovelo → mão
+  const treinoMao = (s: number): [number, number] => [cx + s * (sh + 21 + 7 * k), top + 10];
+  if (modo === 'treino') {
+    [-1, 1].forEach((s) => {
+      const [sx, sy] = shoulder(s);
+      const el: [number, number] = [cx + s * (sh + 25 + 8 * k), top + 44];
+      const hd = treinoMao(s);
+      const d = `M${sx},${sy + 4} Q${el[0] + s * 2},${sy + 14} ${el[0]},${el[1]} Q${el[0] + s * 3},${(el[1] + hd[1]) / 2} ${hd[0]},${hd[1]}`;
+      out.push(<Path key={key()} d={d} stroke={INK} strokeWidth={aw + 4.8} strokeLinecap="round" strokeLinejoin="round" fill="none" />);
+      out.push(<Path key={key()} d={d} stroke={SKIN} strokeWidth={aw} strokeLinecap="round" strokeLinejoin="round" fill="none" />);
+    });
+  }
+
   // ── tronco ──
   const body = `M${cx - sh},${top} C${cx - wb - 2},${top + 10} ${cx - wb - 5},${bottom - 22 - 16} ${cx - wb + 6},${bottom - 2} Q${cx},${bottom + 8} ${cx + wb - 6},${bottom - 2} C${cx + wb + 5},${bottom - 22 - 16} ${cx + wb + 2},${top + 10} ${cx + sh},${top} Q${cx},${top - 8} ${cx - sh},${top} Z`;
   out.push(<Path key={key()} d={body} fill={TEE} {...st} />);
@@ -150,12 +163,17 @@ function draw(k: number, modo: Pose, tipo: Tipo, humor: Humor, fundo: string | u
       });
   }
   if (modo === 'treino') {
+    // depois do tronco: mangas arredondadas por cima do ombro, halteres e mãos
     [-1, 1].forEach((s) => {
-      const el: [number, number] = [cx + s * (sh + 14 + 4 * k), top + 44];
-      const hd: [number, number] = [cx + s * (sh + 8 + 4 * k), top + 6];
-      limb([shoulder(s), el, hd]);
-      out.push(<Rect key={key()} x={hd[0] - 16} y={hd[1] - 3} width={32} height={6} rx={3} fill="#6B7280" {...st} strokeWidth={1.8} />);
-      [-1, 1].forEach((t) => out.push(<Rect key={key()} x={hd[0] + t * 15 - 5} y={hd[1] - 11} width={10} height={22} rx={3} fill={acento} {...st} strokeWidth={2} />));
+      // manga curta: só o contorno exterior, para o ombro ligar ao braço sem "bolha"
+      const [sx, sy] = shoulder(s);
+      const mx = sx + s * (aw / 2 + 4);
+      out.push(<Path key={key()} d={`M${sx - s * 4},${sy - 3} Q${mx + s * 3},${sy - 2} ${mx},${sy + 14} L${sx - s * 2},${sy + 16} Z`} fill={TEE} />);
+      out.push(<Path key={key()} d={`M${sx - s * 4},${sy - 3} Q${mx + s * 3},${sy - 2} ${mx},${sy + 14}`} stroke={INK} strokeWidth={2.4} fill="none" strokeLinecap="round" />);
+            const hd = treinoMao(s);
+      // haltere na vertical, na linha do antebraço (não choca com o ombro nem com a cara)
+      out.push(<Rect key={key()} x={hd[0] - 3} y={hd[1] - 17} width={6} height={34} rx={3} fill="#6B7280" {...st} strokeWidth={1.8} />);
+      [-1, 1].forEach((t) => out.push(<Rect key={key()} x={hd[0] - 11} y={hd[1] + t * 16 - 5} width={22} height={10} rx={3} fill={acento} {...st} strokeWidth={2} />));
       hand(hd[0], hd[1]);
     });
   }

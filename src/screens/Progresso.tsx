@@ -4,8 +4,10 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Minus, Plus, TrendingDown, TrendingUp } from 'lucide-react-native';
 import { Avatar } from '../Avatar';
 import { dayStr, useHaven } from '../store';
-import { BlackBtn, Card, st } from '../ui';
-import { F, fmt1, T } from '../theme';
+import Svg, { Path } from 'react-native-svg';
+import { fraseIncentivo } from '../services/habito';
+import { BlackBtn, Card, Grad, st } from '../ui';
+import { F, fmt1, focoGrad, T } from '../theme';
 
 const MESES = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
@@ -65,8 +67,45 @@ function Ano({ W }: { W: number }) {
   );
 }
 
+/** Barra elástica: mostra a força acumulada, sem contador que volta a zero. */
+function ForcaHabito({ valor, historico, W }: { valor: number; historico: { day: string; valor: number }[]; W: number }) {
+  const pts = [...historico.slice(-27).map((h) => h.valor), valor];
+  const H = 46;
+  const step = pts.length > 1 ? W / (pts.length - 1) : W;
+  const y = (v: number) => H - 4 - (v / 100) * (H - 8);
+  const path = pts.map((v, i) => `${i ? 'L' : 'M'}${(i * step).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+  const nivel = valor >= 75 ? 'Forte' : valor >= 50 ? 'A crescer' : 'A recuperar';
+  return (
+    <Card testID="forca-habito" style={{ marginTop: 14 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text style={st.label}>Força do hábito</Text>
+        <Text style={{ ...F.k, fontSize: 24, color: T.ink, letterSpacing: -0.6 }}>{valor}%</Text>
+      </View>
+      <View style={{ height: 12, borderRadius: 6, backgroundColor: T.track, marginTop: 10, overflow: 'hidden' }}>
+        <View style={{ width: `${valor}%`, height: '100%', borderRadius: 6, overflow: 'hidden' }}>
+          <Grad id="forcaGrad" colors={focoGrad(valor)} radius={6} />
+        </View>
+      </View>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
+        <Text style={{ ...F.x, fontSize: 12.5, color: T.ink }}>{nivel}</Text>
+        <Text style={{ ...F.b, fontSize: 12, color: T.faint }}>um dia mau tira no máx. 15%</Text>
+      </View>
+      {pts.length > 2 && (
+        <Svg width={W} height={H} style={{ marginTop: 10 }}>
+          <Path d={`${path} L${W},${H} L0,${H} Z`} fill="#EEE9FF" />
+          <Path d={path} stroke={T.violet} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
+        </Svg>
+      )}
+      <Text testID="incentivo" style={{ ...F.x, fontSize: 15, color: T.ink, marginTop: 10 }}>
+        {fraseIncentivo(valor)}
+      </Text>
+      <Text style={{ ...F.b, fontSize: 12.5, color: T.sub, marginTop: 3 }}>Um bloco de foco ou o copo cheio recuperam logo parte da força.</Text>
+    </Card>
+  );
+}
+
 export default function Progresso() {
-  const { s, dispatch, inicio, atual, streak } = useHaven();
+  const { s, dispatch, inicio, atual, foco } = useHaven();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const W = Math.min(width, 480) - 36;
@@ -122,12 +161,14 @@ export default function Progresso() {
         </View>
       </Card>
 
+      <ForcaHabito valor={foco} historico={s.historico} W={W - 36} />
+
       <Card style={{ marginTop: 14 }} testID="ano">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <Text style={st.label}>O meu ano</Text>
           <View style={{ backgroundColor: '#DDF7EC', borderRadius: 99, paddingHorizontal: 10, paddingVertical: 4 }}>
             <Text style={{ ...F.k, fontSize: 12.5, color: '#0E8F62' }}>
-              {total} {total === 1 ? 'dia' : 'dias'} · série {streak}
+              {total} {total === 1 ? 'dia bom' : 'dias bons'}
             </Text>
           </View>
         </View>

@@ -37,11 +37,11 @@ export const Card = ({ children, style, testID }: { children: React.ReactNode; s
   </View>
 );
 
-export function Pill({ label, on, onPress, testID, color = T.ink, soft = T.track }: { label: string; on: boolean; onPress: () => void; testID?: string; color?: string; soft?: string }) {
+export function Pill({ label, on, onPress, testID, color = T.ink, soft = T.track, small }: { label: string; on: boolean; onPress: () => void; testID?: string; color?: string; soft?: string; small?: boolean }) {
   return (
-    <Pressable testID={testID} onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 14, paddingVertical: 9, borderRadius: 99, backgroundColor: on ? color : soft, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
+    <Pressable testID={testID} onPress={onPress} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: small ? 5 : 6, paddingHorizontal: small ? 11 : 14, paddingVertical: small ? 7 : 9, borderRadius: 99, backgroundColor: on ? color : soft, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
       <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: on ? '#FFFFFF' : color }} />
-      <Text style={{ ...F.x, fontSize: 14, color: on ? '#FFFFFF' : T.ink }}>{label}</Text>
+      <Text style={{ ...F.x, fontSize: small ? 13 : 14, color: on ? '#FFFFFF' : T.ink }}>{label}</Text>
     </Pressable>
   );
 }

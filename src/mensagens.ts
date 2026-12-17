@@ -5,7 +5,7 @@ import { Ctx, LIMITE_ECRA, META_AGUA } from './store';
  * As regras estão por ordem de prioridade: a primeira que se aplica ganha.
  */
 export function mensagem(c: Ctx, agora = new Date()): string {
-  const { s, workToday, treinoToday, zenToday, foco, atual, inicio, streak } = c;
+  const { s, workToday, treinoToday, zenToday, foco, atual, inicio, diasAno } = c;
   const nome = s.nome ?? '';
   const h = agora.getHours();
   const ausenteHoras = (s.lastSeen - s.prevSeen) / 3600e3;
@@ -23,7 +23,7 @@ export function mensagem(c: Ctx, agora = new Date()): string {
   if (treinoToday > 0) return 'Treino feito. O corpo agradece!';
   if (zenToday > 0) return 'Mente calma, dia melhor.';
   if (s.bio.length > 1 && perdeu >= 1) return `Já perdeste ${perdeu.toLocaleString('pt-PT', { maximumFractionDigits: 1 })} kg. Continua!`;
-  if (streak >= 3) return `${streak} dias seguidos. Estás imparável!`;
+  if (diasAno >= 10 && h < 12) return `${diasAno} dias bons este ano. Continua ao teu ritmo.`;
   if (s.waterMl > 0 && s.waterMl < META_AGUA) return `Faltam ${META_AGUA - s.waterMl} ml para os 2 L.`;
   if (foco >= 85) return 'Cabeça limpa hoje. Aproveita!';
   if (h < 12) return 'Um bloco de cada vez. Bora?';

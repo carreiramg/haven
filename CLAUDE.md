@@ -13,7 +13,10 @@ Sem Expo Router: a navegação é estado interno em `src/App.tsx` (3 separadores
 | Ficheiro | Para quê |
 |---|---|
 | `src/App.tsx` | Arranque, fontes, navegação; BemVindo → Desligar → Foco ativo → separadores |
-| `src/store.tsx` | Estado, regras, gravação (`@haven/v3`, versão 4 com migração da 3) |
+| `src/store.tsx` | Estado e regras (versão 5, migra 3 e 4) |
+| `src/services/storage.ts` | Única camada que grava no dispositivo (AsyncStorage, sem servidor) |
+| `src/services/habito.ts` | Força do hábito: % de foco elástica, fecho do dia, frases de incentivo |
+| `src/services/screenTimeMock.ts` | Tempo de ecrã (mock, pronto para Screen Time API / UsageStatsManager) e `getWidgetSnapshot()` |
 | `src/mensagens.ts` | Frases do balão, por prioridade |
 | `src/Avatar.tsx` | Avatar SVG e poses: idle, trabalho, treino, zen, relax, dormir |
 | `src/Scene.tsx` | Cenários: natureza, gym, secretaria, noite, casa |
@@ -34,7 +37,11 @@ Sem Expo Router: a navegação é estado interno em `src/App.tsx` (3 separadores
 4. Commit em português, push para `main` (o GitHub Actions volta a gerar a versão web).
 
 ## Regras de produto
-- Foco = 70 + min(30, 0,4 × min de blocos concluídos + 0,05 × min desligado) − 0,3 × min de telemóvel acima de 2 h; entre 5 e 100.
+- Foco / Saúde mental = força do hábito (passa de dia para dia) + o dia de hoje (água até +6, cada bloco +8, desligado até +4, telemóvel acima de 2 h até −15). Entre 0 e 100.
+- **Sem streaks que voltam a zero.** Um dia mau tira no máximo 15 pontos à força; ausências descem devagar. Mensagens sem culpa ("Consistência vale mais do que perfeição.").
+- Fricção assimétrica: +250 ml e "Iniciar bloco" com 1 toque; parar um bloco abre a pausa consciente de 5 s ("Sair mesmo assim" só ativa no fim).
+- Dia concluído: 2 L + 1 bloco concluído e Modo Noite (ou "Concluir o dia") → o Hoje mostra só "Está feito por hoje. Pousa o telemóvel."
+- Hoje sem scroll a 390×844: "Iniciar bloco" sempre visível (o script de screenshots verifica isto).
 - Blocos só contam se chegarem ao fim; parar não soma minutos. Durante o bloco a app fica presa no ecrã de foco.
 - A app não consegue silenciar notificações do telemóvel: o Modo Desligar mostra os passos para a Concentração do iPhone.
 - Design: muito espaço, cartões brancos, cor viva só onde comunica progresso, avatar e cenários coloridos.

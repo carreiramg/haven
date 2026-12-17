@@ -29,6 +29,12 @@
     "plugins": [
       "expo-font"
     ],
-    "backgroundColor": "#F3F5F9"
+    "backgroundColor": "#F3F5F9",
+    "owner": "carreiramgs-team",
+    "extra": {
+      "eas": {
+        "projectId": "4844edbc-d294-4641-a2f2-fefd7907fc3e"
+      }
+    }
   }
 }

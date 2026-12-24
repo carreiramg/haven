@@ -2,11 +2,20 @@ import React, { createContext, useContext, useEffect, useMemo, useReducer, useSt
 import { DiaAtividade, fecharDia, FORCA_INICIAL, focoAtual, LIMITE_ECRA } from './services/habito';
 import { getWidgetSnapshot } from './services/screenTimeMock';
 import { carregar, guardar, guardarSnapshot } from './services/storage';
+import { focusAutomation } from './services/focusAutomation';
 
 export { LIMITE_ECRA };
 export type Atividade = 'trabalhar' | 'treinar' | 'zen';
 export type Tipo = 'deep' | 'plan' | 'reuniao' | 'projeto';
 export type ModoDesligar = 'noite' | 'casa';
+/** Fundo do ecrã Hoje: Quarto, Ginásio ou Montanhas */
+export type Fundo = 'casa' | 'gym' | 'natureza';
+export const FUNDOS: { key: Fundo; nome: string }[] = [
+  { key: 'casa', nome: 'Quarto' },
+  { key: 'gym', nome: 'Ginásio' },
+  { key: 'natureza', nome: 'Montanhas' },
+];
+export const FUNDO_DA_ATIVIDADE: Record<'trabalhar' | 'treinar' | 'zen', Fundo> = { trabalhar: 'casa', treinar: 'gym', zen: 'natureza' };
 
 export const ATIVIDADES: { key: Atividade; nome: string }[] = [
   { key: 'trabalhar', nome: 'Trabalhar' },
@@ -24,7 +33,8 @@ export const META_AGUA = 2000;
 
 export interface Block { id: string; ts: number; min: number; atividade: Atividade; tipo?: Tipo }
 export interface Bio { id: string; ts: number; peso: number; mg: number }
-export interface Active { atividade: Atividade; tipo: Tipo; min: number; startedAt: number }
+/** min null = bloco livre (conta para cima até o utilizador terminar) */
+export interface Active { atividade: Atividade; tipo: Tipo; min: number | null; startedAt: number }
 export interface Desligado { modo: ModoDesligar; since: number }
 export interface PontoHistorico { day: string; valor: number }
 
@@ -51,6 +61,7 @@ export interface Persisted {
   fechado: string | null;
   /** dia reaberto depois de fechado */
   reaberto: string | null;
+  fundo: Fundo;
 }
 export interface State extends Persisted {
   toast: { id: string; text: string } | null;
@@ -61,7 +72,10 @@ export type Action =
   | { type: 'SET_NOME'; nome: string }
   | { type: 'WATER' }
   | { type: 'SET_SCREEN'; min: number }
-  | { type: 'START'; atividade: Atividade; tipo: Tipo; min: number }
+  | { type: 'START'; atividade: Atividade; tipo: Tipo; min: number | null }
+  | { type: 'TERMINAR' }
+  | { type: 'SET_FUNDO'; fundo: Fundo }
+  | { type: 'RESET' }
   | { type: 'COMPLETE' }
   | { type: 'STOP' }
   | { type: 'DESLIGAR'; modo: ModoDesligar }
@@ -97,6 +111,7 @@ const fresh = (): Persisted => ({
   noite: null,
   fechado: null,
   reaberto: null,
+  fundo: 'casa',
 });
 
 const blocosDoDia = (s: Persisted, day: string) => s.blocks.filter((b) => dayStr(new Date(b.ts)) === day);
@@ -139,10 +154,23 @@ function reducer(state: State, a: Action): State {
       return { ...s, active: { atividade: a.atividade, tipo: a.tipo, min: a.min, startedAt: Date.now() } };
     case 'COMPLETE': {
       const b = s.active;
-      if (!b || Date.now() - b.startedAt < b.min * 60000 - 1500) return s;
+      if (!b || b.min == null || Date.now() - b.startedAt < b.min * 60000 - 1500) return s;
       const block: Block = { id: uid(), ts: Date.now(), min: b.min, atividade: b.atividade, tipo: b.atividade === 'trabalhar' ? b.tipo : undefined };
       return toast(mark({ ...s, active: null, blocks: [...s.blocks, block] }), `Bloco concluído · +${b.min}m de ${NOME_ATV[b.atividade]}`);
     }
+    case 'TERMINAR': {
+      // bloco livre: conta os minutos feitos (pelo menos 1)
+      const b = s.active;
+      if (!b) return s;
+      const min = Math.floor((Date.now() - b.startedAt) / 60000);
+      if (min < 1) return toast({ ...s, active: null }, 'Bloco muito curto · não conta para hoje');
+      const block: Block = { id: uid(), ts: Date.now(), min, atividade: b.atividade, tipo: b.atividade === 'trabalhar' ? b.tipo : undefined };
+      return toast(mark({ ...s, active: null, blocks: [...s.blocks, block] }), `Bloco concluído · +${min}m de ${NOME_ATV[b.atividade]}`);
+    }
+    case 'SET_FUNDO':
+      return { ...s, fundo: a.fundo };
+    case 'RESET':
+      return { ...fresh(), toast: null };
     case 'STOP':
       return s.active ? toast({ ...s, active: null }, 'Bloco interrompido · não conta para hoje') : s;
     case 'DESLIGAR':
@@ -236,7 +264,8 @@ export function Provider({ children }: { children: React.ReactNode }) {
     if (!ready) return;
     const { toast: _t, ...p } = s;
     guardar(p);
-    guardarSnapshot(getWidgetSnapshot({ nome: s.nome, focoPct: value.foco, aguaMl: s.waterMl, aguaMetaMl: META_AGUA, focoMinHoje: value.focoMinHoje, diaConcluido: value.diaConcluido }));
+    guardarSnapshot(getWidgetSnapshot({ nome: s.nome, saudeMentalPct: value.foco, aguaMl: s.waterMl, minutosFocoHoje: value.focoMinHoje, diaConcluido: value.diaConcluido, emFoco: !!s.active, aDescansar: s.desligar?.modo === 'noite' }));
+    focusAutomation.sincronizar({ casa: s.desligar?.modo === 'casa', descanso: s.desligar?.modo === 'noite', blocoAtivo: !!s.active });
   }, [s, ready, value.foco, value.focoMinHoje, value.diaConcluido]);
 
   return <C.Provider value={value}>{children}</C.Provider>;

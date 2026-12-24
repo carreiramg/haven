@@ -1,5 +1,5 @@
 import React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import Svg, { Circle, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 export type Cena = 'natureza' | 'gym' | 'secretaria' | 'noite' | 'casa';
@@ -11,6 +11,33 @@ export function Scene({ cena, id }: { cena: Cena; id: string }) {
       <Svg width="100%" height="100%" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice">
         {CENAS[cena](id)}
       </Svg>
+    </View>
+  );
+}
+
+const TOPO: Record<Cena, string> = { natureza: '#A9DCFF', gym: '#EEF3FA', secretaria: '#E8F1EC', noite: '#141B3C', casa: '#EDE9F7' };
+const CHAO: Record<Cena, string> = { natureza: '#8FD39C', gym: '#3A4152', secretaria: '#D9B48A', noite: '#1C1F45', casa: '#CFC6E6' };
+const LINHA_CHAO: Record<Cena, number> = { natureza: 258, gym: 238, secretaria: 238, noite: 238, casa: 238 };
+
+/**
+ * Cenário em ecrã inteiro, em qualquer altura de ecrã: o desenho fica à escala da largura,
+ * com o chão à altura `chao` (px a contar de baixo, onde o avatar pisa); por cima continua a cor
+ * do céu/parede e por baixo a cor do chão. Assim nada fica gigante nem cortado em ecrãs altos.
+ */
+export function SceneFull({ cena, id, chao }: { cena: Cena; id: string; chao: number }) {
+  const { width } = useWindowDimensions();
+  const W = Math.min(width, 480);
+  const H = W * 1.05;
+  const k = H / 300;
+  const fundo = chao - (300 - LINHA_CHAO[cena]) * k;
+  return (
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: TOPO[cena] }]}>
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: Math.max(0, fundo) + 2, backgroundColor: CHAO[cena] }} />
+      <View style={{ position: 'absolute', left: 0, right: 0, bottom: fundo, height: H }}>
+        <Svg width="100%" height="100%" viewBox="0 0 400 300" preserveAspectRatio="xMidYMax slice">
+          {CENAS[cena](id)}
+        </Svg>
+      </View>
     </View>
   );
 }

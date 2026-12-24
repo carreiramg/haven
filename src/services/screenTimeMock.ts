@@ -30,30 +30,30 @@ export function getScreenTimeProvider(): ScreenTimeProvider {
   return screenTimeMock;
 }
 
-export type RostoAvatar = 'feliz' | 'neutro' | 'cansado' | 'sereno';
+export type EstadoAvatar = 'feliz' | 'neutro' | 'cansado' | 'foco' | 'dormir';
 
 /** Resumo mínimo para um widget de ecrã inicial (iOS WidgetKit / Android Glance). */
 export interface WidgetSnapshot {
-  nome: string | null;
-  rosto: RostoAvatar;
-  focoPct: number;
+  estadoAvatar: EstadoAvatar;
+  saudeMentalPct: number;
   aguaMl: number;
-  aguaMetaMl: number;
-  focoMinHoje: number;
+  minutosFocoHoje: number;
+  nome: string | null;
   diaConcluido: boolean;
   atualizadoEm: string; // ISO
 }
 
 export interface SnapshotInput {
   nome: string | null;
-  focoPct: number;
+  saudeMentalPct: number;
   aguaMl: number;
-  aguaMetaMl: number;
-  focoMinHoje: number;
+  minutosFocoHoje: number;
   diaConcluido: boolean;
+  emFoco: boolean;
+  aDescansar: boolean;
 }
 
 export function getWidgetSnapshot(i: SnapshotInput, agora = new Date()): WidgetSnapshot {
-  const rosto: RostoAvatar = i.diaConcluido ? 'sereno' : i.focoPct >= 75 ? 'feliz' : i.focoPct >= 50 ? 'neutro' : 'cansado';
-  return { ...i, rosto, atualizadoEm: agora.toISOString() };
+  const estadoAvatar: EstadoAvatar = i.diaConcluido || i.aDescansar ? 'dormir' : i.emFoco ? 'foco' : i.saudeMentalPct >= 75 ? 'feliz' : i.saudeMentalPct >= 50 ? 'neutro' : 'cansado';
+  return { estadoAvatar, saudeMentalPct: i.saudeMentalPct, aguaMl: i.aguaMl, minutosFocoHoje: i.minutosFocoHoje, nome: i.nome, diaConcluido: i.diaConcluido, atualizadoEm: agora.toISOString() };
 }

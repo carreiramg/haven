@@ -1,18 +1,28 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Dumbbell, Laptop, Leaf } from 'lucide-react-native';
-import { Avatar, Pose } from '../Avatar';
 import Svg, { Circle } from 'react-native-svg';
-import { Scene } from '../Scene';
-import { Atividade, ATIVIDADES, Tipo, TIPOS, useHaven } from '../store';
-import { BlackBtn, Bubble, Pill, Segmented, st } from '../ui';
-import { ATV_COR, F, T, TIPO_COR } from '../theme';
+import { BellOff, Check } from 'lucide-react-native';
+import { Avatar, Pose } from '../Avatar';
+import { SceneFull } from '../Scene';
+import { Atividade, ATIVIDADES, useHaven } from '../store';
+import { Bubble, vidro } from '../ui';
+import { ATV_COR, F, T } from '../theme';
 
 const POSE: Record<Atividade, Pose> = { trabalhar: 'trabalho', treinar: 'treino', zen: 'zen' };
-const ATV_ICON = { trabalhar: Laptop, treinar: Dumbbell, zen: Leaf };
-
 const PAUSA_S = 5;
+const mmss = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+
+/** Nota discreta que aparece durante um bloco e no modo de descanso. */
+export function NotaPausa({ escuro }: { escuro?: boolean }) {
+  const c = escuro ? 'rgba(255,255,255,0.75)' : T.sub;
+  return (
+    <View testID="nota-pausa" style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      <BellOff size={13} color={c} strokeWidth={2.4} />
+      <Text style={{ ...F.x, fontSize: 12.5, color: c }}>Notificações e apps distraídoras em pausa</Text>
+    </View>
+  );
+}
 
 /** Fricção para sair: 5 s de pausa antes de poder interromper o bloco. */
 function PausaConsciente({ onVoltar, onSair, cor }: { onVoltar: () => void; onSair: () => void; cor: string }) {
@@ -52,12 +62,12 @@ function PausaConsciente({ onVoltar, onSair, cor }: { onVoltar: () => void; onSa
   );
 }
 
-/** Ecrã de bloqueio: o avatar faz a atividade no seu cenário; em baixo, cronómetro e um botão de parar. */
-function Ativo() {
+/** Bloco a decorrer em ecrã inteiro: o avatar faz a atividade no seu cenário; em baixo, o tempo. */
+export default function Foco() {
   const { s, dispatch, atual } = useHaven();
   const [pausa, setPausa] = useState(false);
   const b = s.active!;
-  const cor = b.atividade === 'trabalhar' ? TIPO_COR[b.tipo].cor : ATV_COR[b.atividade].cor;
+  const cor = ATV_COR[b.atividade].cor;
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const [now, setNow] = useState(Date.now());
@@ -65,76 +75,48 @@ function Ativo() {
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
-  const total = b.min * 60;
-  const left = Math.max(0, Math.round(total - (now - b.startedAt) / 1000));
+  const livre = b.min == null;
+  const passados = Math.max(0, Math.floor((now - b.startedAt) / 1000));
+  const total = (b.min ?? 0) * 60;
+  const left = livre ? 0 : Math.max(0, total - passados);
   useEffect(() => {
-    if (left === 0) dispatch({ type: 'COMPLETE' });
-  }, [left, dispatch]);
-  const nome = b.atividade === 'trabalhar' ? TIPOS.find((t) => t.key === b.tipo)!.nome : ATIVIDADES.find((a) => a.key === b.atividade)!.nome;
-  const sceneH = Math.round(height * 0.6);
-  const avW = Math.min(width * 0.6, (sceneH - 110) / 1.2);
+    if (!livre && left === 0) dispatch({ type: 'COMPLETE' });
+  }, [left, livre, dispatch]);
+  const nome = ATIVIDADES.find((a) => a.key === b.atividade)!.nome;
+  const avW = Math.min(width * 0.62, (height - insets.top - insets.bottom - 330) / 1.15);
+
   return (
-    <View testID="foco-ativo" style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
-      <View style={{ height: sceneH, overflow: 'hidden' }}>
-        <Scene cena={ATV_COR[b.atividade].cena} id="focoCena" />
-        <View style={{ position: 'absolute', top: insets.top + 18, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.92)', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, zIndex: 2 }}>
-          <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: cor }} />
-          <Text style={{ ...F.k, fontSize: 14, color: T.ink }}>{nome} · sem distrações</Text>
-        </View>
-        <View style={{ position: 'absolute', bottom: 20, alignSelf: 'center', zIndex: 1 }}>
-          <Avatar testID="avatar-foco" peso={atual.peso} mg={atual.mg} modo={POSE[b.atividade]} tipo={b.tipo} acento={cor} width={avW} />
-        </View>
+    <View testID="foco-ativo" style={{ flex: 1 }}>
+      <SceneFull cena={ATV_COR[b.atividade].cena} id="focoCena" chao={insets.bottom + 240} />
+      <View style={{ position: 'absolute', top: insets.top + 14, alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 14, paddingVertical: 8, borderRadius: 99, zIndex: 2, ...vidro() }}>
+        <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: cor }} />
+        <Text style={{ ...F.k, fontSize: 14, color: T.ink }}>{nome} · {livre ? 'tempo livre' : `${b.min} min`}</Text>
       </View>
-      <View style={{ flex: 1, marginTop: -26, backgroundColor: '#FFFFFF', borderTopLeftRadius: 30, borderTopRightRadius: 30, alignItems: 'center', justifyContent: 'space-around', paddingBottom: insets.bottom + 10, paddingHorizontal: 40 }}>
-        <View style={{ alignItems: 'center', alignSelf: 'stretch' }}>
-          <Text testID="cronometro" style={{ ...F.k, fontSize: 72, color: T.ink, letterSpacing: -2, fontVariant: ['tabular-nums'] }}>
-            {String(Math.floor(left / 60)).padStart(2, '0')}:{String(left % 60).padStart(2, '0')}
-          </Text>
-          <View style={{ alignSelf: 'stretch', height: 8, borderRadius: 4, backgroundColor: T.track, overflow: 'hidden' }}>
+      <View style={{ position: 'absolute', bottom: insets.bottom + 230, alignSelf: 'center', zIndex: 1 }}>
+        <Avatar testID="avatar-foco" peso={atual.peso} mg={atual.mg} modo={POSE[b.atividade]} tipo={b.tipo} acento={cor} width={avW} />
+      </View>
+      <View style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 16, borderRadius: 28, paddingHorizontal: 24, paddingVertical: 18, alignItems: 'center', gap: 12, zIndex: 2, ...vidro() }}>
+        <Text testID="cronometro" style={{ ...F.k, fontSize: 64, color: T.ink, letterSpacing: -2, fontVariant: ['tabular-nums'] }}>
+          {mmss(livre ? passados : left)}
+        </Text>
+        {!livre && (
+          <View style={{ alignSelf: 'stretch', height: 8, borderRadius: 4, backgroundColor: 'rgba(20,24,40,0.1)', overflow: 'hidden' }}>
             <View style={{ width: `${(1 - left / total) * 100}%`, height: '100%', backgroundColor: cor, borderRadius: 4 }} />
           </View>
-        </View>
-        <Pressable testID="parar" accessibilityLabel="Interromper bloco" onPress={() => setPausa(true)} style={({ pressed }) => ({ width: 76, height: 76, borderRadius: 38, backgroundColor: T.ink, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
-          <View style={{ width: 22, height: 22, borderRadius: 6, backgroundColor: '#FFFFFF' }} />
-        </Pressable>
+        )}
+        {livre ? (
+          <Pressable testID="terminar" onPress={() => dispatch({ type: 'TERMINAR' })} style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 8, height: 54, paddingHorizontal: 26, borderRadius: 27, backgroundColor: cor, transform: [{ scale: pressed ? 0.97 : 1 }] })}>
+            <Check size={20} color="#FFFFFF" strokeWidth={3} />
+            <Text style={{ ...F.k, fontSize: 16.5, color: '#FFFFFF' }}>Terminar bloco</Text>
+          </Pressable>
+        ) : (
+          <Pressable testID="parar" accessibilityLabel="Interromper bloco" onPress={() => setPausa(true)} style={({ pressed }) => ({ width: 64, height: 64, borderRadius: 32, backgroundColor: T.ink, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+            <View style={{ width: 20, height: 20, borderRadius: 5, backgroundColor: '#FFFFFF' }} />
+          </Pressable>
+        )}
+        <NotaPausa />
       </View>
       {pausa && <PausaConsciente cor={cor} onVoltar={() => setPausa(false)} onSair={() => dispatch({ type: 'STOP' })} />}
     </View>
-  );
-}
-
-export default function Foco() {
-  const { s, dispatch, atual } = useHaven();
-  const insets = useSafeAreaInsets();
-  const [atv, setAtv] = useState<Atividade>('trabalhar');
-  const [tipo, setTipo] = useState<Tipo>('deep');
-  const [min, setMin] = useState(25);
-  if (s.active) return <Ativo />;
-  const cor = atv === 'trabalhar' ? TIPO_COR[tipo].cor : ATV_COR[atv].cor;
-  return (
-    <ScrollView testID="screen-foco" style={st.screen} contentContainerStyle={[st.content, { paddingTop: insets.top + 18 }]}>
-      <Text style={st.h1}>Foco</Text>
-      <Text style={[st.sub, { marginTop: 2 }]}>Um bloco, uma tarefa. O telemóvel fica de lado.</Text>
-      <View style={{ height: 230, borderRadius: 28, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end', marginVertical: 16 }}>
-        <Scene cena={ATV_COR[atv].cena} id="fHero" />
-        <View style={{ zIndex: 1, marginBottom: -4 }}>
-          <Avatar peso={atual.peso} mg={atual.mg} modo={POSE[atv]} tipo={tipo} acento={cor} width={180} />
-        </View>
-      </View>
-      <Segmented testIDPrefix="f-atv" items={ATIVIDADES.map((a) => ({ key: a.key, label: a.nome, cor: ATV_COR[a.key].cor, Icon: ATV_ICON[a.key] }))} value={atv} onChange={setAtv} />
-      {atv === 'trabalhar' && (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, justifyContent: 'center', marginTop: 12 }}>
-          {TIPOS.map((t) => (
-            <Pill key={t.key} testID={`f-tipo-${t.key}`} label={t.nome} on={tipo === t.key} color={TIPO_COR[t.key].cor} soft={TIPO_COR[t.key].suave} onPress={() => setTipo(t.key)} />
-          ))}
-        </View>
-      )}
-      <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'center', marginTop: 12, marginBottom: 20 }}>
-        {[25, 45, 60, 90].map((m) => (
-          <Pill key={m} testID={`f-min-${m}`} label={`${m} min`} on={min === m} color={T.ink} soft="#FFFFFF" onPress={() => setMin(m)} />
-        ))}
-      </View>
-      <BlackBtn testID="f-iniciar" label="Iniciar bloco" onPress={() => dispatch({ type: 'START', atividade: atv, tipo, min })} />
-    </ScrollView>
   );
 }

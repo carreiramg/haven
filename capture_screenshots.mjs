@@ -109,92 +109,81 @@ try {
     await noToast();
   };
 
+  const hoje = (h, m = 0) => { const d = new Date(); d.setHours(h, m, 0, 0); return d; };
+  await page.clock.setFixedTime(hoje(10, 30)); // manhã: controlos claros
+
+  // 01 — onboarding: campo do nome visível acima do teclado.
+  // Na web não há teclado: encolhe-se a janela para a área que sobra acima do teclado do iPhone (336 pt)
+  // e depois desenha-se o teclado por baixo (scripts/teclado.py).
   await page.goto(URL);
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   await screen('bem-vindo', 240000); // o 1.º bundle do Metro pode demorar
+  await page.setViewportSize({ width: 390, height: 844 - 336 });
+  await page.getByTestId('nome').click();
   await page.getByTestId('nome').fill('Marco');
-  await tap('comecar');
+  await page.waitForTimeout(600);
+  const box = await page.getByTestId('nome').boundingBox();
+  const btn = await page.getByTestId('comecar').boundingBox();
+  if (!box || box.y + box.height > 508 || !btn || btn.y + btn.height > 508) throw new Error('campo ou botão tapados pelo teclado');
+  await page.screenshot({ path: path.join(OUT, '_onboarding_acima.png') });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByTestId('nome').press('Enter'); // OK no teclado também entra na app
   await screen('screen-hoje');
 
-  /** Confirma que um elemento está todo visível no ecrã, acima da barra de separadores, sem scroll. */
-  const visivelSemScroll = async (id) => {
-    const box = await page.getByTestId(id).first().boundingBox();
-    const tab = await page.getByTestId('tab-hoje').first().boundingBox();
-    const scrollY = await page.evaluate(() => Math.max(...[...document.querySelectorAll('div')].map((d) => d.scrollTop)));
-    const limite = Math.min(844, tab ? tab.y : 844);
-    if (!box || box.y < 0 || box.y + box.height > limite || scrollY > 0) throw new Error(`"${id}" não está visível sem scroll (${JSON.stringify(box)}, limite ${limite})`);
-    console.log(`  · ${id} visível (fundo a ${Math.round(box.y + box.height)} px de ${Math.round(limite)} px)`);
-  };
-
-  // Dados de base: corpo a evoluir, alguns dias bons e uma "força do hábito" com altos e baixos
+  // dados de demonstração: corpo a evoluir, dias bons e alguma água
   await patch((s, day) => {
     const now = Date.now();
     s.bio = [[85, 24], [81.6, 21], [77.9, 18.2], [74.3, 15.6], [72.4, 14.1]].map(([peso, mg], i) => ({ id: 'w' + i, ts: now - (4 - i) * 21 * 864e5, peso, mg }));
     const extra = [];
     for (let i = 1; i < 300; i++) if ((i * 7) % 10 < 6) extra.push(day(i));
     s.marked = extra;
-    const curva = [52, 55, 60, 58, 63, 67, 66, 70, 73, 60, 62, 66, 69, 72, 71, 74, 77, 79, 66, 68, 71, 74, 76, 75, 78, 80, 78];
-    s.historico = curva.map((valor, i) => ({ day: day(curva.length - i), valor }));
-    s.forca = 78;
+    s.forca = 66;
     s.waterMl = 750;
-    s.lastSeen = Date.now();
+    s.fundo = 'casa';
     return s;
   });
 
-  // 01 — Hoje com Trabalhar: 4 subcategorias numa linha e "Iniciar bloco" visível sem scroll
+  // 02 — Hoje em ecrã inteiro, Trabalhar: sem data, sem "trabalho efetivo", sem subcategorias
   await tap('atv-trabalhar');
-  await tap('tipo-plan');
-  for (const atv of ['treinar', 'zen', 'trabalhar']) {
-    await tap(`atv-${atv}`);
-    await visivelSemScroll('iniciar-bloco');
+  const texto = await page.evaluate(() => document.body.innerText);
+  for (const proibido of ['Trabalho efetivo', 'Deep work', 'Planeamento', 'Reunião', 'dezembro', 'janeiro', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado', 'domingo'])
+    if (texto.includes(proibido)) throw new Error(`O ecrã Hoje ainda mostra "${proibido}"`);
+  for (const id of ['abrir-definicoes', 'atv-trabalhar', 'atv-treinar', 'atv-zen', 'iniciar-bloco']) {
+    const b = await page.getByTestId(id).first().boundingBox();
+    if (!b || b.y < 0 || b.y + b.height > 844) throw new Error(`"${id}" fora do ecrã`);
   }
-  for (const t of ['deep', 'plan', 'reuniao', 'projeto']) await visivelSemScroll(`tipo-${t}`);
-  await shot('01_hoje_trabalhar_sem_scroll.png');
+  await shot('02_hoje_fullscreen_trabalhar.png');
 
-  // 02 — pausa consciente ao tentar interromper um bloco
+  // 03 — ▶ Iniciar abre a folha "Quanto tempo?"
   await tap('iniciar-bloco');
+  await screen('folha-tempo');
+  await tap('tempo-45');
+  await shot('03_selector_tempo_apos_play.png');
+
+  // 04 — bloco a decorrer e tentativa de parar: pausa consciente de 5 s
+  await tap('comecar-bloco');
   await screen('foco-ativo');
-  await page.waitForTimeout(1500);
   await tap('parar');
   await screen('pausa-consciente');
-  await page.waitForTimeout(1300); // contagem a meio (3–4 s)
-  await shot('02_pausa_consciente_5s.png');
-  await tap('voltar-foco');
-  await tap('parar');
-  await page.waitForTimeout(5600);
+  await page.waitForTimeout(1300);
+  await shot('04_pausa_consciente_5s.png');
+  await page.waitForTimeout(5000);
   await tap('sair-mesmo');
-  await noToast();
-
-  // 03 — modo Treinar: avatar com ombros e braços ajustados
-  await tap('tab-hoje');
   await screen('screen-hoje');
-  await tap('atv-treinar');
-  await tap('iniciar-bloco');
-  await screen('foco-ativo');
-  await page.waitForTimeout(2200);
-  await shot('03_treinar_avatar_refinado.png');
-  await tap('parar');
-  await page.waitForTimeout(5600);
-  await tap('sair-mesmo');
   await noToast();
 
-  // 04 — 2 L de água + 1 bloco concluído → "Concluir o dia" → fecho calmo
-  await patch((s) => {
-    s.waterMl = 2000;
-    s.blocks = [{ id: 'b1', ts: Date.now() - 2 * 3600e3, min: 25, atividade: 'trabalhar', tipo: 'deep' }, { id: 'b2', ts: Date.now() - 3600e3, min: 45, atividade: 'trabalhar', tipo: 'projeto' }];
-    return s;
-  });
-  await tap('concluir-dia');
-  await screen('dia-concluido');
-  await shot('04_dia_concluido_anti_scroll.png');
+  // 05 — Zen: o fundo passa para as montanhas
+  await tap('atv-zen');
+  await shot('05_fundo_montanhas_zen.png');
 
-  // 05 — Progresso: força do hábito elástica + grelha anual
-  await tap('tab-progresso');
-  await screen('screen-progresso');
-  await page.getByTestId('forca-habito').first().evaluate((el) => el.scrollIntoView({ block: 'start' }));
-  await page.evaluate(() => document.querySelectorAll('div').forEach((d) => { if (d.scrollTop > 0) d.scrollTop -= 10; }));
-  await shot('05_progresso_forca_habito.png');
+  // 06 — noite: modo de descanso com o avatar a dormir
+  await page.clock.setFixedTime(hoje(23, 10));
+  await page.reload();
+  await screen('screen-hoje', 60000);
+  await tap('desligar-noite');
+  await screen('desligar-ativo');
+  await shot('06_modo_descanso_noite.png');
 
   const files = fs.readdirSync(OUT).filter((f) => f.endsWith('.png'));
   console.log(`\n${files.length} PNG em ${OUT}`);

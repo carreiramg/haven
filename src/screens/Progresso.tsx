@@ -67,45 +67,8 @@ function Ano({ W }: { W: number }) {
   );
 }
 
-/** Barra elástica: mostra a força acumulada, sem contador que volta a zero. */
-function ForcaHabito({ valor, historico, W }: { valor: number; historico: { day: string; valor: number }[]; W: number }) {
-  const pts = [...historico.slice(-27).map((h) => h.valor), valor];
-  const H = 46;
-  const step = pts.length > 1 ? W / (pts.length - 1) : W;
-  const y = (v: number) => H - 4 - (v / 100) * (H - 8);
-  const path = pts.map((v, i) => `${i ? 'L' : 'M'}${(i * step).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
-  const nivel = valor >= 75 ? 'Forte' : valor >= 50 ? 'A crescer' : 'A recuperar';
-  return (
-    <Card testID="forca-habito" style={{ marginTop: 14 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Text style={st.label}>Força do hábito</Text>
-        <Text style={{ ...F.k, fontSize: 24, color: T.ink, letterSpacing: -0.6 }}>{valor}%</Text>
-      </View>
-      <View style={{ height: 12, borderRadius: 6, backgroundColor: T.track, marginTop: 10, overflow: 'hidden' }}>
-        <View style={{ width: `${valor}%`, height: '100%', borderRadius: 6, overflow: 'hidden' }}>
-          <Grad id="forcaGrad" colors={focoGrad(valor)} radius={6} />
-        </View>
-      </View>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
-        <Text style={{ ...F.x, fontSize: 12.5, color: T.ink }}>{nivel}</Text>
-        <Text style={{ ...F.b, fontSize: 12, color: T.faint }}>um dia mau tira no máx. 15%</Text>
-      </View>
-      {pts.length > 2 && (
-        <Svg width={W} height={H} style={{ marginTop: 10 }}>
-          <Path d={`${path} L${W},${H} L0,${H} Z`} fill="#EEE9FF" />
-          <Path d={path} stroke={T.violet} strokeWidth={2.5} fill="none" strokeLinejoin="round" strokeLinecap="round" />
-        </Svg>
-      )}
-      <Text testID="incentivo" style={{ ...F.x, fontSize: 15, color: T.ink, marginTop: 10 }}>
-        {fraseIncentivo(valor)}
-      </Text>
-      <Text style={{ ...F.b, fontSize: 12.5, color: T.sub, marginTop: 3 }}>Um bloco de foco ou o copo cheio recuperam logo parte da força.</Text>
-    </Card>
-  );
-}
-
 export default function Progresso() {
-  const { s, dispatch, inicio, atual, foco } = useHaven();
+  const { s, dispatch, inicio, atual } = useHaven();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const W = Math.min(width, 480) - 36;
@@ -134,7 +97,7 @@ export default function Progresso() {
       <View testID="antes-agora" style={{ flexDirection: 'row', gap: 10, marginTop: 16 }}>
         {[
           { t: 'Antes', b: inicio, bg: '#E8EDF7', h: 'neutro' as const },
-          { t: 'Agora', b: atual, bg: '#DDF5EA', h: 'feliz' as const },
+          { t: 'Agora', b: { peso, mg }, bg: '#DDF5EA', h: 'feliz' as const }, // atualiza enquanto mexes nos valores
         ].map((c) => (
           <View key={c.t} style={{ width: half, backgroundColor: c.bg, borderRadius: 26, alignItems: 'center', paddingTop: 6, paddingBottom: 14 }}>
             <Avatar peso={c.b.peso} mg={c.b.mg} width={half - 12} humor={c.h} />
@@ -161,8 +124,6 @@ export default function Progresso() {
         </View>
       </Card>
 
-      <ForcaHabito valor={foco} historico={s.historico} W={W - 36} />
-
       <Card style={{ marginTop: 14 }} testID="ano">
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
           <Text style={st.label}>O meu ano</Text>
@@ -175,6 +136,9 @@ export default function Progresso() {
         <Ano W={W - 36} />
         <Text style={{ ...F.b, fontSize: 12, color: T.sub, marginTop: 10 }}>Toca num dia para o marcar como consistente.</Text>
       </Card>
+      <Text testID="incentivo" style={{ ...F.x, fontSize: 14, color: T.sub, textAlign: 'center', marginTop: 18 }}>
+        Consistência vale mais do que perfeição.
+      </Text>
     </ScrollView>
   );
 }

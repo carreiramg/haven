@@ -36,3 +36,32 @@ export function saudacao(nome: string | null, agora = new Date()) {
   const base = h < 6 ? 'Boa noite' : h < 13 ? 'Bom dia' : h < 20 ? 'Boa tarde' : 'Boa noite';
   return nome ? `${base}, ${nome}` : base;
 }
+
+export type Periodo = 'manha' | 'tarde' | 'noite';
+export const periodo = (agora = new Date()): Periodo => {
+  const h = agora.getHours();
+  return h >= 6 && h < 13 ? 'manha' : h >= 13 && h < 20 ? 'tarde' : 'noite';
+};
+
+/** Próximo marco de peso (múltiplo de 5 abaixo do atual), ou null se já está perto do mínimo saudável. */
+export const metaPeso = (peso: number) => {
+  const m = Math.floor((peso - 0.01) / 5) * 5;
+  return m >= 50 ? m : null;
+};
+
+/**
+ * Saudação do topo do Hoje: altura do dia + nome + objetivo ativo, numa linha curta.
+ * Ex.: "Bom dia, Marco." / "Mais um passo para os 70 kg."
+ */
+export function saudacaoPessoal(nome: string | null, atividade: 'trabalhar' | 'treinar' | 'zen', peso: number, aguaMl: number, agora = new Date()) {
+  const p = periodo(agora);
+  const titulo = (p === 'manha' ? 'Bom dia' : p === 'tarde' ? 'Boa tarde' : 'Boa noite') + (nome ? `, ${nome}.` : '.');
+  const meta = metaPeso(peso);
+  let frase: string;
+  if (p === 'noite') frase = 'Hora de recuperar.';
+  else if (atividade === 'treinar') frase = meta ? `Mais um passo para os ${meta} kg.` : 'Mais um treino, mais forte.';
+  else if (atividade === 'zen') frase = 'Respira. Este momento é só teu.';
+  else if (p === 'tarde' && aguaMl < 1000) frase = 'Mantém o foco e bebe um copo de água.';
+  else frase = p === 'manha' && meta ? `Mais um passo para os ${meta} kg.` : 'Mantém o foco no essencial.';
+  return { titulo, frase };
+}

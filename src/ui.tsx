@@ -1,8 +1,8 @@
 import React, { useRef } from 'react';
-import { Animated, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
+import { Animated, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Text, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop, Circle } from 'react-native-svg';
-import { Play, Sun, Timer, TrendingUp } from 'lucide-react-native';
+import { Play, Sun, TrendingUp } from 'lucide-react-native';
 import { META_AGUA, useHaven } from './store';
 import { F, T } from './theme';
 
@@ -111,25 +111,77 @@ export function WaterGlass({ size = 80 }: { size?: number }) {
   );
 }
 
-export type Tab = 'hoje' | 'foco' | 'progresso';
+export type Tab = 'hoje' | 'progresso';
 const TABS: { key: Tab; label: string; Icon: typeof Sun }[] = [
   { key: 'hoje', label: 'Hoje', Icon: Sun },
-  { key: 'foco', label: 'Foco', Icon: Timer },
   { key: 'progresso', label: 'Progresso', Icon: TrendingUp },
 ];
+export const TABBAR_H = 62;
 
-export function TabBar({ tab, setTab }: { tab: Tab; setTab: (t: Tab) => void }) {
+/** Fundo translúcido dos controlos que flutuam sobre o cenário (claro de dia, escuro à noite). */
+export const vidro = (escuro = false): ViewStyle => ({
+  backgroundColor: escuro ? 'rgba(22,24,48,0.74)' : 'rgba(255,255,255,0.82)',
+  borderWidth: 1,
+  borderColor: escuro ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.95)',
+});
+
+/** Cara do mascote (mesmo desenho do ícone e dos widgets). */
+export function MascotFace({ size, sleeping }: { size: number; sleeping?: boolean }) {
+  return (
+    <Svg width={size} height={size} viewBox="0 0 100 100">
+      <Defs>
+        <ClipPath id="cabeca">
+          <Circle cx={50} cy={52} r={47} />
+        </ClipPath>
+      </Defs>
+      <Circle cx={50} cy={52} r={47} fill="#FFD9B8" />
+      <Path d="M0,52 L0,0 L100,0 L100,52 C85,30 15,30 0,52 Z" fill="#2B1B12" clipPath="url(#cabeca)" />
+      {sleeping ? (
+        <>
+          <Path d="M29,55 Q35,60 41,55" stroke="#24170F" strokeWidth={3.5} fill="none" strokeLinecap="round" />
+          <Path d="M59,55 Q65,60 71,55" stroke="#24170F" strokeWidth={3.5} fill="none" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <Circle cx={35} cy={55} r={5.5} fill="#24170F" />
+          <Circle cx={65} cy={55} r={5.5} fill="#24170F" />
+        </>
+      )}
+      <Circle cx={24} cy={66} r={6} fill="#FF8FA0" />
+      <Circle cx={76} cy={66} r={6} fill="#FF8FA0" />
+      <Path d={sleeping ? 'M46,72 Q50,75 54,72' : 'M40,69 Q50,80 60,69'} stroke="#24170F" strokeWidth={3.5} fill="none" strokeLinecap="round" />
+    </Svg>
+  );
+}
+
+/** Folha que sobe de baixo, com fundo escurecido; tocar fora fecha. */
+export function Folha({ children, onClose, testID }: { children: React.ReactNode; onClose: () => void; testID?: string }) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', backgroundColor: '#FFFFFF', borderTopWidth: 1, borderTopColor: T.line, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 12) }}>
+    <Modal transparent visible animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
+      <Pressable accessibilityLabel="Fechar" onPress={onClose} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: 'rgba(16,18,36,0.45)' }} />
+      <View testID={testID} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: '#FFFFFF', borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingHorizontal: 22, paddingTop: 10, paddingBottom: insets.bottom + 22 }}>
+        <View style={{ alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: T.line, marginBottom: 16 }} />
+        {children}
+      </View>
+    </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+export function TabBar({ tab, setTab, escuro }: { tab: Tab; setTab: (t: Tab) => void; escuro?: boolean }) {
+  const insets = useSafeAreaInsets();
+  return (
+    <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, flexDirection: 'row', ...vidro(escuro), borderLeftWidth: 0, borderRightWidth: 0, borderBottomWidth: 0, paddingTop: 8, paddingBottom: Math.max(insets.bottom, 12) }}>
       {TABS.map(({ key, label, Icon }) => {
         const on = tab === key;
         return (
           <Pressable key={key} testID={`tab-${key}`} onPress={() => setTab(key)} style={{ flex: 1, alignItems: 'center', gap: 3 }}>
             <View style={{ paddingHorizontal: 18, paddingVertical: 5, borderRadius: 99, backgroundColor: on ? '#EEE9FF' : 'transparent' }}>
-              <Icon size={21} color={on ? T.violet : T.faint} strokeWidth={on ? 2.6 : 2} />
+              <Icon size={21} color={on ? T.violet : escuro ? 'rgba(255,255,255,0.6)' : T.sub} strokeWidth={on ? 2.6 : 2} />
             </View>
-            <Text style={{ ...(on ? F.k : F.b), fontSize: 12, color: on ? T.ink : T.faint }}>{label}</Text>
+            <Text style={{ ...(on ? F.k : F.b), fontSize: 12, color: escuro ? (on ? '#FFFFFF' : 'rgba(255,255,255,0.6)') : on ? T.ink : T.sub }}>{label}</Text>
           </Pressable>
         );
       })}
@@ -150,15 +202,15 @@ export function Toast() {
 }
 
 /** Seletor segmentado (ex.: Trabalhar · Treinar · Zen), cada opção com a sua cor. */
-export function Segmented<K extends string>({ items, value, onChange, testIDPrefix }: { items: { key: K; label: string; cor: string; Icon?: typeof Sun }[]; value: K; onChange: (k: K) => void; testIDPrefix: string }) {
+export function Segmented<K extends string>({ items, value, onChange, testIDPrefix, escuro }: { items: { key: K; label: string; cor: string; Icon?: typeof Sun }[]; value: K; onChange: (k: K) => void; testIDPrefix: string; escuro?: boolean }) {
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: T.track, borderRadius: 18, padding: 4, gap: 4 }}>
+    <View style={{ flexDirection: 'row', backgroundColor: escuro ? 'rgba(255,255,255,0.1)' : 'rgba(20,24,40,0.06)', borderRadius: 18, padding: 4, gap: 4 }}>
       {items.map(({ key, label, cor, Icon }) => {
         const on = key === value;
         return (
           <Pressable key={key} testID={`${testIDPrefix}-${key}`} onPress={() => onChange(key)} style={{ flex: 1, flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: 14, backgroundColor: on ? cor : 'transparent' }}>
             {Icon ? <Icon size={16} color={on ? '#FFFFFF' : cor} strokeWidth={2.6} /> : null}
-            <Text style={{ ...F.k, fontSize: 14, color: on ? '#FFFFFF' : T.ink }}>{label}</Text>
+            <Text style={{ ...F.k, fontSize: 14, color: on || escuro ? '#FFFFFF' : T.ink }}>{label}</Text>
           </Pressable>
         );
       })}

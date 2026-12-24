@@ -6,7 +6,7 @@ import { useFonts, Nunito_500Medium, Nunito_600SemiBold, Nunito_700Bold, Nunito_
 import { Provider, useHaven } from './store';
 import { Tab, TabBar, Toast } from './ui';
 import { T } from './theme';
-import Hoje from './screens/Hoje';
+import Hoje, { eNoite } from './screens/Hoje';
 import Foco from './screens/Foco';
 import Progresso from './screens/Progresso';
 import Desligar from './screens/Desligar';
@@ -20,7 +20,7 @@ function Shell() {
   const full = !s.nome ? <BemVindo /> : s.desligar ? <Desligar /> : s.active ? <Foco /> : null;
   if (full)
     return (
-      <View style={{ flex: 1, alignItems: 'center', backgroundColor: s.desligar?.modo === 'noite' ? '#1C1F45' : '#FFFFFF' }}>
+      <View style={{ flex: 1, alignItems: 'center', backgroundColor: s.desligar?.modo === 'noite' ? '#1C1F45' : '#F3F5F9' }}>
         <View style={{ flex: 1, width: '100%', maxWidth: 480 }}>
           {full}
           <Toast />
@@ -31,10 +31,9 @@ function Shell() {
     <View style={{ flex: 1, backgroundColor: T.bg, alignItems: 'center' }}>
       {/* coluna com largura de telemóvel, centrada em ecrãs largos */}
       <View style={{ flex: 1, width: '100%', maxWidth: 480 }}>
-        {tab === 'hoje' && <Hoje onStart={() => setTab('foco')} />}
-        {tab === 'foco' && <Foco />}
+        {tab === 'hoje' && <Hoje />}
         {tab === 'progresso' && <Progresso />}
-        <TabBar tab={tab} setTab={setTab} />
+        <TabBar tab={tab} setTab={setTab} escuro={tab === 'hoje' && eNoite()} />
         <Toast />
       </View>
     </View>

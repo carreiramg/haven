@@ -15,6 +15,7 @@ export default function BemVindo() {
   const [nome, setNome] = useState('');
   const [teclado, setTeclado] = useState(false);
   const ok = nome.trim().length > 0;
+  const cenaH = Math.round(height * (teclado ? 0.24 : 0.5));
   const comecar = () => {
     if (!ok) return;
     Keyboard.dismiss();
@@ -35,10 +36,10 @@ export default function BemVindo() {
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1, backgroundColor: '#FFFFFF' }}>
       {/* tocar fora do campo fecha o teclado */}
       <Pressable testID="bem-vindo" onPress={Keyboard.dismiss} style={{ flex: 1 }} accessible={false}>
-        <View style={{ height: Math.round(height * (teclado ? 0.22 : 0.5)), overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' }}>
+        <View style={{ height: cenaH, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' }}>
           <Scene cena="natureza" id="bv" />
           <View style={{ zIndex: 1, marginBottom: -6 }}>
-            <Avatar peso={atual.peso} mg={atual.mg} width={teclado ? 110 : 220} humor="feliz" />
+            <Avatar peso={atual.peso} mg={atual.mg} width={teclado ? Math.min(110, cenaH / 1.3) : 220} humor="feliz" />
           </View>
         </View>
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 24, paddingBottom: insets.bottom + 24, gap: 14 }}>
@@ -56,6 +57,8 @@ export default function BemVindo() {
             returnKeyType="done"
             blurOnSubmit
             onSubmitEditing={comecar}
+            onFocus={() => setTeclado(true)}
+            onBlur={() => setTeclado(false)}
             style={{ ...F.x, fontSize: 18, color: T.ink, backgroundColor: T.track, borderRadius: 16, paddingHorizontal: 16, paddingVertical: 14, outlineStyle: 'none' } as never}
           />
           <BlackBtn testID="comecar" label="Começar" play={false} onPress={comecar} />

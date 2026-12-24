@@ -1,213 +1,161 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Brain, CheckCircle2, Dumbbell, House, Laptop, Leaf, Minus, Moon, Plus } from 'lucide-react-native';
+import { Brain, CheckCircle2, Dumbbell, House, LayoutGrid, Laptop, Leaf, MapPin, Moon, Settings } from 'lucide-react-native';
 import { Avatar } from '../Avatar';
-import { Scene } from '../Scene';
-import { mensagem } from '../mensagens';
+import { SceneFull } from '../Scene';
+import { saudacaoPessoal } from '../mensagens';
 import { fraseIncentivo } from '../services/habito';
-import { Atividade, ATIVIDADES, LIMITE_ECRA, META_AGUA, Tipo, TIPOS, useHaven } from '../store';
-import { BlackBtn, Bubble, Card, Grad, Segmented, st, WaterGlass } from '../ui';
-import { ATV_COR, F, fmtMin, focoGrad, T, TIPO_COR } from '../theme';
+import { Atividade, ATIVIDADES, FUNDO_DA_ATIVIDADE, FUNDOS, useHaven } from '../store';
+import { BlackBtn, Segmented, TABBAR_H, vidro, WaterGlass } from '../ui';
+import { ATV_COR, F, fmtMin, T } from '../theme';
+import { FolhaDefinicoes, FolhaTempo, FolhaWidget } from './Folhas';
 
 const ATV_ICON = { trabalhar: Laptop, treinar: Dumbbell, zen: Leaf };
-const ATV_NOTA: Record<Atividade, string> = {
-  trabalhar: '',
-  treinar: 'Bloco de treino · o avatar vai para o ginásio',
-  zen: 'Bloco de calma · respira, sem ecrãs',
-};
 
-function FocoCard() {
-  const { s, dispatch, foco } = useHaven();
-  const [edit, setEdit] = useState(false);
-  const round = (d: number, Icon: typeof Plus, id: string) => (
-    <Pressable testID={id} onPress={() => dispatch({ type: 'SET_SCREEN', min: s.screenMin + d })} hitSlop={8} style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' }}>
-      <Icon size={15} color="#FFFFFF" strokeWidth={3} />
+/** À noite (21h–6h) os controlos ficam escuros e translúcidos. */
+export const eNoite = (d = new Date()) => d.getHours() >= 21 || d.getHours() < 6;
+
+/** Botão redondo translúcido (ícones do topo). */
+function Redondo({ onPress, label, testID, escuro, children, size = 40, fundo }: { onPress: () => void; label: string; testID?: string; escuro: boolean; children: React.ReactNode; size?: number; fundo?: string }) {
+  return (
+    <Pressable testID={testID} accessibilityLabel={label} onPress={onPress} hitSlop={4} style={({ pressed }) => ({ width: size, height: size, borderRadius: size / 2, alignItems: 'center', justifyContent: 'center', ...vidro(escuro), ...(fundo ? { backgroundColor: fundo, borderColor: fundo } : {}), transform: [{ scale: pressed ? 0.94 : 1 }] })}>
+      {children}
     </Pressable>
   );
-  return (
-    <View testID="foco-card" style={{ borderRadius: 24, paddingHorizontal: 18, paddingVertical: 13, overflow: 'hidden' }}>
-      <Grad id="focoGrad" colors={focoGrad(foco)} radius={24} />
-      <View style={{ position: 'absolute', right: -30, top: -40, width: 140, height: 140, borderRadius: 70, backgroundColor: 'rgba(255,255,255,0.12)' }} />
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <View style={{ width: 28, height: 28, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center' }}>
-            <Brain size={16} color="#FFFFFF" strokeWidth={2.4} />
-          </View>
-          <Text style={{ ...F.x, fontSize: 14.5, color: '#FFFFFF' }}>Foco · Saúde mental</Text>
-        </View>
-        <Text testID="foco-pct" style={{ ...F.k, fontSize: 38, color: '#FFFFFF', letterSpacing: -1.5, lineHeight: 42 }}>
-          {foco}%
-        </Text>
-      </View>
-      <View style={{ height: 9, borderRadius: 5, backgroundColor: 'rgba(255,255,255,0.3)', overflow: 'hidden', marginTop: 4 }}>
-        <View style={{ width: `${foco}%`, height: '100%', borderRadius: 5, backgroundColor: '#FFFFFF' }} />
-      </View>
-      <Pressable testID="ecra-toggle" onPress={() => setEdit((e) => !e)} hitSlop={6}>
-        <Text style={{ ...F.b, fontSize: 12.5, color: 'rgba(255,255,255,0.92)', marginTop: 8 }}>
-          Telemóvel hoje {fmtMin(s.screenMin)} · limite {fmtMin(LIMITE_ECRA)} {edit ? '' : '›'}
-        </Text>
-      </Pressable>
-      {edit && (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginTop: 8 }}>
-          {round(-15, Minus, 'ecra-menos')}
-          <Text style={{ ...F.k, fontSize: 16, color: '#FFFFFF', minWidth: 56, textAlign: 'center' }}>{fmtMin(s.screenMin)}</Text>
-          {round(15, Plus, 'ecra-mais')}
-        </View>
-      )}
-    </View>
-  );
 }
 
-/** Ecrã de fecho: metas feitas, nada mais para tocar. */
-function DiaConcluido() {
+/** Fecho do dia: cenário inteiro, o avatar descansa e a app pede para pousar o telemóvel. */
+function DiaConcluido({ escuro }: { escuro: boolean }) {
   const { s, dispatch, foco, atual, focoMinHoje } = useHaven();
-  const { height } = useWindowDimensions();
-  const noite = s.noite === s.day;
-  const chips = [`${(s.waterMl / 1000).toLocaleString('pt-PT')} L de água`, `${fmtMin(focoMinHoje)} de foco`, `Foco ${foco}%`];
+  const insets = useSafeAreaInsets();
+  const { width, height } = useWindowDimensions();
+  const noite = s.noite === s.day || escuro;
+  const fg = noite ? '#FFFFFF' : T.ink;
+  const base = TABBAR_H + Math.max(insets.bottom, 12) + 12;
   return (
-    <View testID="dia-concluido" style={{ marginTop: 4 }}>
-      <View style={{ height: Math.min(360, height * 0.44), borderRadius: 28, overflow: 'hidden', alignItems: 'center', justifyContent: 'flex-end' }}>
-        <Scene cena={noite ? 'noite' : 'casa'} id="fecho" />
-        <View style={{ zIndex: 1, marginBottom: 4 }}>
-          <Avatar peso={atual.peso} mg={atual.mg} modo={noite ? 'dormir' : 'relax'} acento={noite ? '#6C63D9' : '#FF8FA3'} width={230} />
+    <View testID="dia-concluido" style={{ flex: 1 }}>
+      <SceneFull cena={noite ? 'noite' : 'casa'} id="fecho" chao={base + 210} />
+      <View style={{ position: 'absolute', alignSelf: 'center', bottom: base + 200 }}>
+        <Avatar peso={atual.peso} mg={atual.mg} modo={noite ? 'dormir' : 'relax'} acento={noite ? '#6C63D9' : '#FF8FA3'} width={Math.min(width * 0.62, height * 0.3)} />
+      </View>
+      <View style={{ position: 'absolute', left: 16, right: 16, bottom: base, borderRadius: 26, padding: 20, ...vidro(noite) }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <CheckCircle2 size={20} color={T.mint} strokeWidth={2.6} />
+          <Text style={{ ...F.x, fontSize: 14, color: T.mint }}>Dia concluído</Text>
         </View>
+        <Text style={{ ...F.k, fontSize: 28, color: fg, marginTop: 6, lineHeight: 34 }}>Está feito por hoje.{'\n'}Pousa o telemóvel.</Text>
+        <Text style={{ ...F.b, fontSize: 14, color: noite ? 'rgba(255,255,255,0.75)' : T.sub, marginTop: 10 }}>
+          {(s.waterMl / 1000).toLocaleString('pt-PT')} L · {fmtMin(focoMinHoje)} de foco · {foco}%. {fraseIncentivo(foco)}
+        </Text>
+        <Text testID="reabrir" onPress={() => dispatch({ type: 'REABRIR_DIA' })} style={{ ...F.b, fontSize: 13, color: noite ? 'rgba(255,255,255,0.55)' : T.faint, marginTop: 14, textDecorationLine: 'underline' }}>
+          Reabrir o dia
+        </Text>
       </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 22 }}>
-        <CheckCircle2 size={22} color={T.mint} strokeWidth={2.6} />
-        <Text style={{ ...F.x, fontSize: 14, color: T.mint }}>Dia concluído</Text>
-      </View>
-      <Text style={{ ...F.k, fontSize: 30, color: T.ink, letterSpacing: -0.5, marginTop: 6, lineHeight: 36 }}>Está feito por hoje.{'\n'}Pousa o telemóvel.</Text>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
-        {chips.map((c) => (
-          <View key={c} style={{ backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: T.line, borderRadius: 99, paddingHorizontal: 12, paddingVertical: 7 }}>
-            <Text style={{ ...F.x, fontSize: 13, color: T.ink }}>{c}</Text>
-          </View>
-        ))}
-      </View>
-      <Text style={{ ...F.b, fontSize: 14, color: T.sub, marginTop: 14 }}>{fraseIncentivo(foco)} Amanhã há mais.</Text>
-      <Text testID="reabrir" onPress={() => dispatch({ type: 'REABRIR_DIA' })} style={{ ...F.b, fontSize: 13, color: T.faint, marginTop: 22, textDecorationLine: 'underline' }}>
-        Reabrir o dia
-      </Text>
     </View>
   );
 }
 
-export default function Hoje({ onStart }: { onStart: () => void }) {
-  const haven = useHaven();
-  const { s, dispatch, foco, atual, workToday, workWeek, treinoToday, zenToday, metasHoje, diaConcluido } = haven;
+export default function Hoje() {
+  const { s, dispatch, foco, atual, metasHoje, diaConcluido } = useHaven();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const [atv, setAtv] = useState<Atividade>('trabalhar');
-  const [tipo, setTipo] = useState<Tipo>('deep');
-  const W = Math.min(width, 480) - 36;
+  const [folha, setFolha] = useState<null | 'tempo' | 'definicoes' | 'widget'>(null);
+  const [agora, setAgora] = useState(new Date());
+  useEffect(() => {
+    const id = setInterval(() => setAgora(new Date()), 60000);
+    return () => clearInterval(id);
+  }, []);
+  const escuro = eNoite(agora);
+  if (diaConcluido) return <DiaConcluido escuro={escuro} />;
+
+  const fg = escuro ? '#FFFFFF' : T.ink;
+  const sub = escuro ? 'rgba(255,255,255,0.78)' : T.sub;
+  const { titulo, frase } = saudacaoPessoal(s.nome, atv, atual.peso, s.waterMl, agora);
   const humor = foco < 50 ? 'cansado' : foco >= 75 ? 'feliz' : 'neutro';
-  const extra = [treinoToday ? `treino ${fmtMin(treinoToday)}` : '', zenToday ? `zen ${fmtMin(zenToday)}` : ''].filter(Boolean).join(' · ');
-
-  const header = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 10 }}>
-      <View style={{ flex: 1 }}>
-        <Text testID="ola" style={[st.h1, { fontSize: 27 }]}>
-          Olá{s.nome ? `, ${s.nome}` : ''}
-        </Text>
-        <Text style={[st.sub, { fontSize: 13 }]}>{new Date().toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long' })}</Text>
-      </View>
-      {!diaConcluido && (
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          <Pressable testID="desligar-casa" accessibilityLabel="Modo desligar: em casa" onPress={() => dispatch({ type: 'DESLIGAR', modo: 'casa' })} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#3FA7A0', alignItems: 'center', justifyContent: 'center' }}>
-            <House size={19} color="#FFFFFF" strokeWidth={2.4} />
-          </Pressable>
-          <Pressable testID="desligar-noite" accessibilityLabel="Modo desligar: noite" onPress={() => dispatch({ type: 'DESLIGAR', modo: 'noite' })} style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: '#1F2253', alignItems: 'center', justifyContent: 'center' }}>
-            <Moon size={18} color="#FFE9A8" fill="#FFE9A8" strokeWidth={2.4} />
-          </Pressable>
-        </View>
-      )}
-    </View>
-  );
-
-  if (diaConcluido)
-    return (
-      <ScrollView testID="screen-hoje" style={st.screen} contentContainerStyle={[st.content, { paddingTop: insets.top + 12 }]}>
-        {header}
-        <DiaConcluido />
-      </ScrollView>
-    );
+  const escolher = (a: Atividade) => {
+    setAtv(a);
+    dispatch({ type: 'SET_FUNDO', fundo: FUNDO_DA_ATIVIDADE[a] });
+  };
+  const proximoFundo = () => {
+    const i = FUNDOS.findIndex((f) => f.key === s.fundo);
+    dispatch({ type: 'SET_FUNDO', fundo: FUNDOS[(i + 1) % FUNDOS.length].key });
+  };
+  const base = TABBAR_H + Math.max(insets.bottom, 12) + 12; // por cima da barra de separadores
+  const cartaoH = 136;
+  const avW = Math.max(120, Math.min(width * 0.55, 220, (height - base - cartaoH - insets.top - 150) / 1.2));
 
   return (
-    <ScrollView testID="screen-hoje" style={st.screen} contentContainerStyle={[st.content, { paddingTop: insets.top + 12 }]}>
-      {header}
-      <FocoCard />
+    <View testID="screen-hoje" style={{ flex: 1 }}>
+      {/* cenário em ecrã inteiro */}
+      <SceneFull cena={escuro && s.fundo === 'casa' ? 'noite' : s.fundo} id="hojeCena" chao={base + cartaoH + 18} />
 
-      <View testID="cena" style={{ height: 204, borderRadius: 26, overflow: 'hidden', marginVertical: 10 }}>
-        <Scene cena={ATV_COR[atv].cena} id="hojeCena" />
-        <View style={{ position: 'absolute', left: 12, top: 12, zIndex: 2 }}>
-          <Bubble testID="balao" text={metasHoje ? 'Metas de hoje cumpridas. Fechas o dia?' : mensagem(haven)} />
+      {/* topo: saudação, foco e atalhos */}
+      <View style={{ position: 'absolute', top: insets.top + 10, left: 16, right: 16, gap: 10, zIndex: 3 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: 10 }}>
+          <View style={{ flex: 1, borderRadius: 20, paddingHorizontal: 14, paddingVertical: 10, ...vidro(escuro) }}>
+            <Text testID="ola" style={{ ...F.k, fontSize: 22, color: fg }} numberOfLines={1}>
+              {titulo}
+            </Text>
+            <Text testID="frase" style={{ ...F.x, fontSize: 14, color: sub, marginTop: 1 }} numberOfLines={1}>
+              {frase}
+            </Text>
+          </View>
+          <Redondo testID="abrir-definicoes" label="Definições" escuro={escuro} onPress={() => setFolha('definicoes')}>
+            <Settings size={18} color={fg} strokeWidth={2.2} />
+          </Redondo>
         </View>
-        <View style={{ position: 'absolute', left: Math.max(0, (W - 108) / 2 - 78), bottom: -4, zIndex: 1 }}>
-          <Avatar peso={atual.peso} mg={atual.mg} humor={humor} acento={ATV_COR[atv].cor} width={140} />
-        </View>
-        <View style={{ position: 'absolute', right: 10, bottom: 10, width: 96, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: 20, paddingVertical: 8, zIndex: 2 }}>
-          <WaterGlass size={42} />
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <View testID="foco-card" style={{ flex: 1, height: 44, borderRadius: 22, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 8, ...vidro(escuro) }}>
+            <Brain size={16} color={escuro ? '#B9A8FF' : T.violet} strokeWidth={2.4} />
+            <Text testID="foco-pct" style={{ ...F.k, fontSize: 15, color: fg, minWidth: 38 }}>
+              {foco}%
+            </Text>
+            <View style={{ flex: 1, height: 5, borderRadius: 3, backgroundColor: escuro ? 'rgba(255,255,255,0.18)' : 'rgba(20,24,40,0.1)', overflow: 'hidden' }}>
+              <View style={{ width: `${foco}%`, height: '100%', borderRadius: 3, backgroundColor: escuro ? '#B9A8FF' : T.violet }} />
+            </View>
+          </View>
+          <Redondo testID="mudar-fundo" label={`Fundo: ${FUNDOS.find((f) => f.key === s.fundo)?.nome}`} escuro={escuro} size={44} onPress={proximoFundo}>
+            <MapPin size={18} color={fg} strokeWidth={2.2} />
+          </Redondo>
+          <Redondo testID="abrir-widget" label="Ver o widget" escuro={escuro} size={44} onPress={() => setFolha('widget')}>
+            <LayoutGrid size={18} color={fg} strokeWidth={2.2} />
+          </Redondo>
+          <Redondo testID="desligar-casa" label="Modo casa" escuro={escuro} size={44} fundo="#3FA7A0" onPress={() => dispatch({ type: 'DESLIGAR', modo: 'casa' })}>
+            <House size={18} color="#FFFFFF" strokeWidth={2.4} />
+          </Redondo>
+          <Redondo testID="desligar-noite" label="Modo de descanso" escuro={escuro} size={44} fundo="#1F2253" onPress={() => dispatch({ type: 'DESLIGAR', modo: 'noite' })}>
+            <Moon size={17} color="#FFE9A8" fill="#FFE9A8" strokeWidth={2.4} />
+          </Redondo>
         </View>
       </View>
 
-      <Card testID="trabalho-card" style={{ paddingVertical: 14, paddingHorizontal: 14 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ flex: 1 }}>
-            <Text style={st.label}>Trabalho efetivo hoje</Text>
-            <Text style={{ ...F.b, fontSize: 12, color: T.faint, marginTop: 1 }} numberOfLines={1}>
-              {fmtMin(workWeek)} esta semana · só tempo com interação{extra ? ` · ${extra}` : ''}
-            </Text>
-          </View>
-          <Text testID="trabalho-min" style={{ ...F.k, fontSize: 34, color: T.ink, letterSpacing: -1.2 }}>
-            {fmtMin(workToday)}
-          </Text>
-        </View>
-        <View style={{ marginTop: 10 }}>
-          <Segmented testIDPrefix="atv" items={ATIVIDADES.map((a) => ({ key: a.key, label: a.nome, cor: ATV_COR[a.key].cor, Icon: ATV_ICON[a.key] }))} value={atv} onChange={setAtv} />
-        </View>
-        <View style={{ height: 38, marginTop: 10, justifyContent: 'center' }}>
-          {atv === 'trabalhar' ? (
-            <View style={{ flexDirection: 'row', gap: 5 }}>
-              {TIPOS.map((t) => {
-                const on = tipo === t.key;
-                const c = TIPO_COR[t.key];
-                return (
-                  <Pressable key={t.key} testID={`tipo-${t.key}`} onPress={() => setTipo(t.key)} style={({ pressed }) => ({ flexGrow: 1, flexShrink: 1, height: 34, paddingHorizontal: 6, borderRadius: 99, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.cor : c.suave, transform: [{ scale: pressed ? 0.96 : 1 }] })}>
-                    <Text numberOfLines={1} style={{ ...F.x, fontSize: 12.5, color: on ? '#FFFFFF' : T.ink }}>
-                      {t.nome}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          ) : (
-            <Text style={{ ...F.b, fontSize: 13, color: T.sub }}>{ATV_NOTA[atv]}</Text>
-          )}
-        </View>
-        <View style={{ marginTop: 10 }}>
-          <BlackBtn
-            testID="iniciar-bloco"
-            label="Iniciar bloco"
-            onPress={() => {
-              dispatch({ type: 'START', atividade: atv, tipo, min: 25 });
-              onStart();
-            }}
-          />
-        </View>
-      </Card>
+      {/* avatar ao centro e copo ao lado */}
+      <View style={{ position: 'absolute', alignSelf: 'center', bottom: base + cartaoH + 8, zIndex: 1 }}>
+        <Avatar peso={atual.peso} mg={atual.mg} humor={humor} acento={ATV_COR[atv].cor} width={avW} />
+      </View>
+      <View style={{ position: 'absolute', right: 16, bottom: base + cartaoH + 18, width: 84, alignItems: 'center', borderRadius: 20, paddingVertical: 8, zIndex: 2, ...vidro(escuro) }}>
+        <WaterGlass size={40} />
+      </View>
 
+      {/* metas cumpridas: fechar o dia */}
       {metasHoje && (
-        <Pressable testID="concluir-dia" onPress={() => dispatch({ type: 'CONCLUIR_DIA' })} style={({ pressed }) => ({ marginTop: 12, flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: '#DDF7EC', borderRadius: 20, padding: 16, opacity: pressed ? 0.85 : 1 })}>
-          <CheckCircle2 size={22} color={T.mint} strokeWidth={2.6} />
-          <View style={{ flex: 1 }}>
-            <Text style={{ ...F.k, fontSize: 15.5, color: T.ink }}>Concluir o dia</Text>
-            <Text style={{ ...F.b, fontSize: 12.5, color: T.sub }}>
-              {META_AGUA / 1000} L de água e foco feito. Podes fechar a app.
-            </Text>
-          </View>
+        <Pressable testID="concluir-dia" onPress={() => dispatch({ type: 'CONCLUIR_DIA' })} style={{ position: 'absolute', left: 16, bottom: base + cartaoH + 18, flexDirection: 'row', alignItems: 'center', gap: 6, borderRadius: 99, paddingHorizontal: 14, height: 40, zIndex: 2, ...vidro(escuro) }}>
+          <CheckCircle2 size={18} color={T.mint} strokeWidth={2.6} />
+          <Text style={{ ...F.k, fontSize: 14, color: fg }}>Concluir o dia</Text>
         </Pressable>
       )}
-    </ScrollView>
+
+      {/* em baixo: só as 3 atividades e ▶ Iniciar */}
+      <View testID="trabalho-card" style={{ position: 'absolute', left: 16, right: 16, bottom: base, height: cartaoH, borderRadius: 26, padding: 12, gap: 10, zIndex: 2, ...vidro(escuro) }}>
+        <Segmented escuro={escuro} testIDPrefix="atv" items={ATIVIDADES.map((a) => ({ key: a.key, label: a.nome, cor: ATV_COR[a.key].cor, Icon: ATV_ICON[a.key] }))} value={atv} onChange={escolher} />
+        <BlackBtn testID="iniciar-bloco" label="Iniciar" onPress={() => setFolha('tempo')} />
+      </View>
+
+      {folha === 'tempo' && <FolhaTempo atividade={atv} onClose={() => setFolha(null)} />}
+      {folha === 'definicoes' && <FolhaDefinicoes onClose={() => setFolha(null)} />}
+      {folha === 'widget' && <FolhaWidget onClose={() => setFolha(null)} />}
+    </View>
   );
 }

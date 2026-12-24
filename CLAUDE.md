@@ -45,3 +45,7 @@ Sem Expo Router: a navegação é estado interno em `src/App.tsx` (3 separadores
 - Blocos só contam se chegarem ao fim; parar não soma minutos. Durante o bloco a app fica presa no ecrã de foco.
 - A app não consegue silenciar notificações do telemóvel: o Modo Desligar mostra os passos para a Concentração do iPhone.
 - Design: muito espaço, cartões brancos, cor viva só onde comunica progresso, avatar e cenários coloridos.
+
+## Expo Go / EAS Update
+- `.github/workflows/update.yml` envia cada alteração para o ramo `preview` do EAS Update; o Marco abre no iPhone com a app Expo Go (conta carreiramgs-team › haven).
+- `runtimeVersion` está fixo em `"exposdk:58.0.0"` para o Expo Go conseguir abrir. **Antes de gerar versões para as lojas** (perfil production), trocar para `{"policy": "appVersion"}`, senão as atualizações e o Expo Go misturam-se.

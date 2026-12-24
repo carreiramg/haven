@@ -43,6 +43,9 @@
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
       "backgroundColor": "#5B3BE0"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/4844edbc-d294-4641-a2f2-fefd7907fc3e"
     }
   }
 }

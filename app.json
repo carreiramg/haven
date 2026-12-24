@@ -7,8 +7,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
-      "supportsTablet": true,
-      "bundleIdentifier": "pt.marcocarreira.haven"
+      "supportsTablet": false,
+      "bundleIdentifier": "pt.marcocarreira.haven",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -35,6 +38,11 @@
       "eas": {
         "projectId": "4844edbc-d294-4641-a2f2-fefd7907fc3e"
       }
+    },
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#5B3BE0"
     }
   }
 }

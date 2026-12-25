@@ -1,0 +1,27 @@
+# Gera a versão Android para a Google Play (ficheiro .aab, perfil production do EAS).
+# Corre sozinho quando store/android-loja.txt muda (o Claude muda-o para pedir uma versão nova),
+# ou à mão: Actions › Android (Google Play) › Run workflow.
+# O ficheiro aparece em expo.dev › projeto haven › Builds › "Download".
+name: Android (Google Play)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["store/android-loja.txt"]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: npm ci
+      - run: eas build -p android --profile production --non-interactive --no-wait

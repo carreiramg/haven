@@ -51,4 +51,9 @@ Sem Expo Router: a navegação é estado interno em `src/App.tsx` (2 separadores
 
 ## Expo Go / EAS Update
 - `.github/workflows/update.yml` envia cada alteração para o ramo `preview` do EAS Update; o Marco abre no iPhone com a app Expo Go (conta carreiramgs-team › haven).
-- `runtimeVersion` está fixo em `"exposdk:58.0.0"` para o Expo Go conseguir abrir. **Antes de gerar versões para as lojas** (perfil production), trocar para `{"policy": "appVersion"}`, senão as atualizações e o Expo Go misturam-se.
+- `runtimeVersion` no app.json é `"exposdk:58.0.0"` (para o Expo Go). O `app.config.js` troca-a para `{"policy": "appVersion"}` só nas versões das lojas (EAS_BUILD_PROFILE=production).
+
+## Google Play
+- `.github/workflows/android-loja.yml` gera o .aab (perfil production) quando `store/android-loja.txt` muda: para uma versão nova, incrementa o número nesse ficheiro e faz push. O versionCode sobe sozinho (EAS, appVersionSource remote).
+- Conta pessoal nova: teste fechado com 12 testadores durante 14 dias antes de pedir produção. A primeira submissão do .aab é feita à mão na Play Console.
+- Textos da loja: `store/textos-loja.md`; política de privacidade: `store/privacidade.html`; ícone 512: `store/play-icon-512.png`.
